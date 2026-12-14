@@ -11,6 +11,7 @@ import { FC, useCallback, useContext, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { UserContext } from "../context/provider";
+import DeviceEnergyHistory from "./DeviceEnergyHistory";
 import Preset from "./Preset";
 
 interface NumberInputProps {
@@ -288,6 +289,8 @@ const DeviceDetails = ({ id, client }: DeviceDetailsProps) => {
           </div>
         </div>
       </div>
+
+      <DeviceEnergyHistory client={client} deviceId={id} />
 
       {/* Advanced */}
       <details className="mb-6 rounded-2xl border border-edge bg-card">

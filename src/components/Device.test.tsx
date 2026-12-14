@@ -1,6 +1,11 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Client, DeviceStatus, DeviceType } from "equation-connect";
+import {
+  Client,
+  DeviceStatus,
+  DeviceType,
+  MonthlyEnergyHistoryType,
+} from "equation-connect";
 import { onValue, ref } from "firebase/database";
 
 import { renderWithProviders } from "../test-utils";
@@ -34,6 +39,7 @@ const mockDevice = {
 const client = {
   database: {} as Client["database"],
   getDevice: vi.fn<Client["getDevice"]>(),
+  getDeviceMonthlyEnergy: vi.fn<Client["getDeviceMonthlyEnergy"]>(),
   setDevicePowerOff: vi.fn().mockResolvedValue(undefined),
   setDevicePreset: vi.fn().mockResolvedValue(undefined),
   updateDeviceTemperature: vi.fn().mockResolvedValue(undefined),
@@ -51,12 +57,14 @@ beforeEach(() => {
   vi.mocked(ref).mockReturnValue("mock-ref" as any);
   vi.mocked(onValue).mockReturnValue(unsubscribe);
   client.getDevice.mockReset().mockResolvedValue(mockDevice);
+  client.getDeviceMonthlyEnergy.mockReset().mockResolvedValue(null);
 });
 
 test("asks signed-out users to sign in before reading device data", () => {
   renderWithProviders(<Device />, { client });
   expect(screen.getByText("Sign in to view this device.")).toBeInTheDocument();
   expect(client.getDevice).not.toHaveBeenCalled();
+  expect(client.getDeviceMonthlyEnergy).not.toHaveBeenCalled();
 });
 
 test("renders loading state while device is loading", () => {
@@ -149,4 +157,89 @@ test("temperature plus button calls updateDeviceTemperature", async () => {
     "device-abc",
     21.5,
   );
+});
+
+describe("energy history", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date(2026, 0, 15, 12));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("shows the current month's daily kWh and distinguishes zero from gaps", async () => {
+    client.getDeviceMonthlyEnergy.mockResolvedValue({
+      "01": { kw_h: 0 },
+      "03": { cost: 1 },
+      "04": { kw_h: 2.5 },
+    });
+    renderDevice();
+
+    await userEvent.click(await screen.findByText("Daily readings"));
+    expect(client.getDeviceMonthlyEnergy).toHaveBeenCalledWith(
+      "device-abc",
+      2026,
+      1,
+    );
+    expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+    expect(screen.getByTitle("Day 1: 0 kWh")).toBeInTheDocument();
+    expect(screen.queryByTitle(/^Day 2:/)).not.toBeInTheDocument();
+
+    const table = within(
+      screen.getByRole("table", { name: "Daily energy for January 2026" }),
+    );
+    expect(table.getByRole("row", { name: "1 0" })).toBeInTheDocument();
+    expect(table.getByRole("row", { name: "2 No data" })).toBeInTheDocument();
+    expect(table.getByRole("row", { name: "3 No data" })).toBeInTheDocument();
+    expect(table.getByRole("row", { name: "4 2.5" })).toBeInTheDocument();
+  });
+
+  test("navigates across a year boundary and ignores a late result for the previous selection", async () => {
+    const pending = Promise.withResolvers<MonthlyEnergyHistoryType | null>();
+    client.getDeviceMonthlyEnergy.mockReturnValueOnce(pending.promise);
+    renderDevice();
+    expect(
+      await screen.findByText("Loading energy history…"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Previous month" }),
+    );
+    expect(client.getDeviceMonthlyEnergy).toHaveBeenLastCalledWith(
+      "device-abc",
+      2025,
+      12,
+    );
+    expect(screen.getByText("December 2025")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No daily energy readings for this month."),
+    ).toBeInTheDocument();
+
+    await act(async () => pending.resolve({ "01": { kw_h: 3 } }));
+    expect(screen.queryByText("Daily readings")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(client.getDeviceMonthlyEnergy).toHaveBeenLastCalledWith(
+      "device-abc",
+      2026,
+      1,
+    );
+  });
+
+  test("can retry a failed monthly read without reloading device controls", async () => {
+    client.getDeviceMonthlyEnergy
+      .mockRejectedValueOnce(new Error("network error"))
+      .mockResolvedValueOnce({ "01": { kw_h: 1 } });
+    renderDevice();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not load energy history.",
+    );
+    expect(screen.getByText("Living Room Heater")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByTitle("Day 1: 1 kWh")).toBeInTheDocument();
+    expect(client.getDevice).toHaveBeenCalledOnce();
+    expect(client.getDeviceMonthlyEnergy).toHaveBeenCalledTimes(2);
+  });
 });
