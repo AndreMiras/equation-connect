@@ -12,7 +12,7 @@
     "@types/node": "^24.12.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "equation-connect": "^1.7.0",
+    "equation-connect": "^2.3.0",
     "firebase": "^12.18.0",
     "lucide-react": "^0.577.0",
     "react": "^19.3.1",

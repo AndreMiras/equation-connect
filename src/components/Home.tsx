@@ -5,7 +5,7 @@ import Installations from "./Installations";
 
 const Home = () => {
   const { user } = useContext(UserContext);
-  return user.isAnonymous ? <div /> : <Installations />;
+  return user.isAnonymous ? <div /> : <Installations key={user.uid} />;
 };
 
 export default Home;

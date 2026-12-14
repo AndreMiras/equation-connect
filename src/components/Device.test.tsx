@@ -1,44 +1,11 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  database,
-  deviceDataByIdPath,
-  DeviceStatus,
-  getDevice,
-  setDevicePowerOff,
-  setDevicePreset,
-  updateDeviceTemperature,
-} from "equation-connect";
+import { Client, DeviceStatus, DeviceType } from "equation-connect";
 import { onValue, ref } from "firebase/database";
 
 import { renderWithProviders } from "../test-utils";
 import Device from "./Device";
 
-vi.mock("equation-connect", () => ({
-  DeviceStatus: { Ice: "ice", Eco: "eco", Comfort: "comfort" },
-  auth: { currentUser: null },
-  database: {},
-  login: vi.fn(),
-  logout: vi.fn(),
-  init: vi.fn(() => ({ auth: { currentUser: null } })),
-  getInstallations: vi.fn(),
-  getDevice: vi.fn(),
-  deviceDataByIdPath: vi.fn((id: string) => `devices/${id}/data`),
-  setDevicePowerOff: vi.fn(),
-  setDevicePreset: vi.fn(),
-  setDeviceBacklight: vi.fn(),
-  setDeviceBacklightOn: vi.fn(),
-  setDeviceNominalPower: vi.fn(),
-  updateDeviceTemperature: vi.fn(),
-  setZonePreset: vi.fn(),
-  setZonePowerOff: vi.fn(),
-  FirebaseConfig: {
-    0: "EquationConnect",
-    1: "RointeConnect",
-    EquationConnect: 0,
-    RointeConnect: 1,
-  },
-}));
 vi.mock("firebase/database", () => ({
   ref: vi.fn(),
   onValue: vi.fn(),
@@ -62,45 +29,70 @@ const mockDeviceData = {
 
 const mockDevice = {
   data: mockDeviceData,
+} as DeviceType;
+
+const client = {
+  database: {} as Client["database"],
+  getDevice: vi.fn<Client["getDevice"]>(),
+  setDevicePowerOff: vi.fn().mockResolvedValue(undefined),
+  setDevicePreset: vi.fn().mockResolvedValue(undefined),
+  updateDeviceTemperature: vi.fn().mockResolvedValue(undefined),
 };
+const unsubscribe = vi.fn();
+
+const renderDevice = () =>
+  renderWithProviders(<Device />, {
+    client,
+    user: { uid: "user-123", email: "test@example.com", isAnonymous: false },
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(ref).mockReturnValue("mock-ref" as any);
-  vi.mocked(deviceDataByIdPath).mockReturnValue("devices/device-abc/data");
+  vi.mocked(onValue).mockReturnValue(unsubscribe);
+  client.getDevice.mockReset().mockResolvedValue(mockDevice);
+});
+
+test("asks signed-out users to sign in before reading device data", () => {
+  renderWithProviders(<Device />, { client });
+  expect(screen.getByText("Sign in to view this device.")).toBeInTheDocument();
+  expect(client.getDevice).not.toHaveBeenCalled();
 });
 
 test("renders loading state while device is loading", () => {
-  vi.mocked(getDevice).mockReturnValue(new Promise(() => {}) as any);
-  renderWithProviders(<Device />);
+  client.getDevice.mockReturnValue(new Promise(() => {}));
+  renderDevice();
   expect(screen.getByText("Loading device...")).toBeInTheDocument();
 });
 
 test("fetches device and renders after load", async () => {
-  vi.mocked(getDevice).mockResolvedValue(mockDevice as any);
-  renderWithProviders(<Device />);
+  renderDevice();
 
-  expect(getDevice).toHaveBeenCalledWith("device-abc");
+  expect(client.getDevice).toHaveBeenCalledWith("device-abc");
   await waitFor(() => {
     expect(screen.getByText("Living Room Heater")).toBeInTheDocument();
   });
 });
 
-test("subscribes to real-time updates via onValue", async () => {
-  vi.mocked(getDevice).mockResolvedValue(mockDevice as any);
-  renderWithProviders(<Device />);
+test("subscribes to real-time updates and unsubscribes on unmount", async () => {
+  const { unmount } = renderDevice();
 
   await waitFor(() => {
     expect(screen.getByText("Living Room Heater")).toBeInTheDocument();
   });
 
-  expect(ref).toHaveBeenCalledWith(database, "devices/device-abc/data");
-  expect(onValue).toHaveBeenCalledWith("mock-ref", expect.any(Function));
+  expect(ref).toHaveBeenCalledWith(client.database, "devices/device-abc/data");
+  expect(onValue).toHaveBeenCalledWith(
+    "mock-ref",
+    expect.any(Function),
+    expect.any(Function),
+  );
+  unmount();
+  expect(unsubscribe).toHaveBeenCalledOnce();
 });
 
 test("onValue callback updates displayed data", async () => {
-  vi.mocked(getDevice).mockResolvedValue(mockDevice as any);
-  renderWithProviders(<Device />);
+  renderDevice();
 
   await waitFor(() => {
     expect(screen.getByText("Living Room Heater")).toBeInTheDocument();
@@ -120,32 +112,32 @@ test("onValue callback updates displayed data", async () => {
 });
 
 test("preset change calls setDevicePreset", async () => {
-  vi.mocked(getDevice).mockResolvedValue(mockDevice as any);
-  renderWithProviders(<Device />);
+  renderDevice();
 
   await waitFor(() => {
     expect(screen.getByText("Living Room Heater")).toBeInTheDocument();
   });
 
   await userEvent.click(screen.getByLabelText("Eco"));
-  expect(setDevicePreset).toHaveBeenCalledWith("device-abc", DeviceStatus.Eco);
+  expect(client.setDevicePreset).toHaveBeenCalledWith(
+    "device-abc",
+    DeviceStatus.Eco,
+  );
 });
 
 test("power off calls setDevicePowerOff", async () => {
-  vi.mocked(getDevice).mockResolvedValue(mockDevice as any);
-  renderWithProviders(<Device />);
+  renderDevice();
 
   await waitFor(() => {
     expect(screen.getByText("Living Room Heater")).toBeInTheDocument();
   });
 
   await userEvent.click(screen.getByLabelText("Off"));
-  expect(setDevicePowerOff).toHaveBeenCalledWith("device-abc");
+  expect(client.setDevicePowerOff).toHaveBeenCalledWith("device-abc");
 });
 
 test("temperature plus button calls updateDeviceTemperature", async () => {
-  vi.mocked(getDevice).mockResolvedValue(mockDevice as any);
-  renderWithProviders(<Device />);
+  renderDevice();
 
   await waitFor(() => {
     expect(screen.getByText("Living Room Heater")).toBeInTheDocument();
@@ -153,5 +145,8 @@ test("temperature plus button calls updateDeviceTemperature", async () => {
 
   await userEvent.click(screen.getByLabelText("Increase temperature"));
 
-  expect(updateDeviceTemperature).toHaveBeenCalledWith("device-abc", 21.5);
+  expect(client.updateDeviceTemperature).toHaveBeenCalledWith(
+    "device-abc",
+    21.5,
+  );
 });

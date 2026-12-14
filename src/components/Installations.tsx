@@ -1,4 +1,4 @@
-import { getInstallations, InstallationsType } from "equation-connect";
+import { InstallationsType } from "equation-connect";
 import { useContext, useEffect, useState } from "react";
 
 import { UserContext } from "../context/provider";
@@ -8,14 +8,18 @@ const Installations = () => {
   const [installations, setInstallations] = useState<InstallationsType | null>(
     null,
   );
-  const { user } = useContext(UserContext);
+  const { client, user } = useContext(UserContext);
 
   useEffect(() => {
-    const fetch = async () => {
-      setInstallations(await getInstallations(user.uid));
+    if (!client) return;
+    let active = true;
+    client.getInstallations(user.uid).then((data) => {
+      if (active) setInstallations(data);
+    }, console.error);
+    return () => {
+      active = false;
     };
-    fetch();
-  }, [user.uid]);
+  }, [client, user.uid]);
 
   return (
     <div>

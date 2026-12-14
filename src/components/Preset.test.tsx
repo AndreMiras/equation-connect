@@ -5,10 +5,6 @@ import { DeviceStatus } from "equation-connect";
 import { renderWithProviders } from "../test-utils";
 import Preset from "./Preset";
 
-vi.mock("equation-connect", () => ({
-  DeviceStatus: { Ice: "ice", Eco: "eco", Comfort: "comfort" },
-}));
-
 const defaultProps = {
   status: DeviceStatus.Comfort,
   onPreset: vi.fn(),
@@ -26,6 +22,7 @@ test("renders Off button and all preset buttons", () => {
   expect(screen.getByLabelText("Ice")).toBeInTheDocument();
   expect(screen.getByLabelText("Eco")).toBeInTheDocument();
   expect(screen.getByLabelText("Comfort")).toBeInTheDocument();
+  expect(screen.getAllByRole("button")).toHaveLength(4);
 });
 
 test("clicking Off calls onPowerOff", async () => {

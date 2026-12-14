@@ -1,125 +1,127 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { auth, FirebaseConfig, init, login } from "equation-connect";
-import { onAuthStateChanged } from "firebase/auth";
+import { Client, createClient, FirebaseConfig } from "equation-connect";
+import { Auth, onAuthStateChanged, User } from "firebase/auth";
 
-import { anonymousUser, renderWithProviders } from "../test-utils";
-import Login from "./Login";
+import { UserContextProvider } from "../context/provider";
+import LoginOrLogout from "./LoginOrLogout";
 
-vi.mock("equation-connect", () => ({
-  DeviceStatus: { Ice: "ice", Eco: "eco", Comfort: "comfort" },
-  auth: { currentUser: null },
-  database: {},
-  login: vi.fn(),
-  logout: vi.fn(),
-  init: vi.fn(() => ({ auth: { currentUser: null } })),
-  getInstallations: vi.fn(),
-  getDevice: vi.fn(),
-  deviceDataByIdPath: vi.fn((id: string) => `devices/${id}/data`),
-  setDevicePowerOff: vi.fn(),
-  setDevicePreset: vi.fn(),
-  setDeviceBacklight: vi.fn(),
-  setDeviceBacklightOn: vi.fn(),
-  setDeviceNominalPower: vi.fn(),
-  updateDeviceTemperature: vi.fn(),
-  setZonePreset: vi.fn(),
-  setZonePowerOff: vi.fn(),
-  FirebaseConfig: {
-    0: "EquationConnect",
-    1: "RointeConnect",
-    EquationConnect: 0,
-    RointeConnect: 1,
-  },
+vi.mock("equation-connect", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("equation-connect")>()),
+  createClient: vi.fn(),
 }));
 vi.mock("firebase/auth", () => ({
   onAuthStateChanged: vi.fn(),
 }));
 
+const equation = {
+  auth: {} as Auth,
+  login: vi.fn<Client["login"]>(),
+  logout: vi.fn<Client["logout"]>(),
+};
+const rointe = {
+  auth: {} as Auth,
+  login: vi.fn<Client["login"]>(),
+  logout: vi.fn<Client["logout"]>(),
+};
+const authenticatedUser = {
+  uid: "u1",
+  email: "test@example.com",
+  isAnonymous: false,
+} as User;
+
+const renderLogin = () =>
+  render(
+    <UserContextProvider>
+      <LoginOrLogout />
+    </UserContextProvider>,
+  );
+
+const submitCredentials = async () => {
+  await userEvent.type(screen.getByLabelText("Email"), "test@example.com");
+  await userEvent.type(screen.getByLabelText("Password"), "secret");
+  await userEvent.click(screen.getByRole("button", { name: "Login" }));
+};
+
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  vi.mocked(createClient, { partial: true }).mockImplementation((config) =>
+    config === FirebaseConfig.RointeConnect ? rointe : equation,
+  );
+  vi.mocked(onAuthStateChanged).mockReturnValue(() => {});
+  equation.login.mockResolvedValue(authenticatedUser);
+  rointe.login.mockResolvedValue(authenticatedUser);
+  equation.logout.mockResolvedValue(undefined);
+  rointe.logout.mockResolvedValue(undefined);
 });
 
 test("renders email and password fields and login button", () => {
-  renderWithProviders(<Login />);
-  expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
-  expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
-  expect(screen.getByText(/login/i)).toBeInTheDocument();
+  renderLogin();
+  expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Login" })).toBeInTheDocument();
 });
 
-test("registers onAuthStateChanged on mount", () => {
-  renderWithProviders(<Login />);
-  expect(onAuthStateChanged).toHaveBeenCalledWith(auth, expect.any(Function));
-});
-
-test("onAuthStateChanged callback sets user when user logs in", () => {
-  const setUser = vi.fn();
-  vi.mocked(onAuthStateChanged).mockImplementation((_: any, callback: any) => {
-    (callback as any)({ uid: "u1", email: "a@b.com", isAnonymous: false });
-    return () => {};
-  });
-  renderWithProviders(<Login />, { setUser });
-  expect(setUser).toHaveBeenCalledWith({
-    uid: "u1",
-    email: "a@b.com",
-    isAnonymous: false,
-  });
-});
-
-test("onAuthStateChanged callback sets anonymous user on null", () => {
-  const setUser = vi.fn();
-  vi.mocked(onAuthStateChanged).mockImplementation((_: any, callback: any) => {
-    (callback as any)(null);
-    return () => {};
-  });
-  renderWithProviders(<Login />, { setUser });
-  expect(setUser).toHaveBeenCalledWith(anonymousUser);
-});
-
-test("login button calls login with email and password", async () => {
-  const mockUser = { uid: "u1", email: "a@b.com", isAnonymous: false };
-  vi.mocked(login).mockResolvedValue(mockUser as any);
-  const setUser = vi.fn();
-  renderWithProviders(<Login />, { setUser });
-
-  await userEvent.type(screen.getByLabelText(/email/i), "a@b.com");
-  await userEvent.type(screen.getByLabelText(/password/i), "secret");
-  await userEvent.click(screen.getByText(/login/i));
-
-  await waitFor(() => {
-    expect(login).toHaveBeenCalledWith("a@b.com", "secret");
-    expect(setUser).toHaveBeenCalledWith(mockUser);
-  });
+test("login forwards credentials to the Equation client and shows Logout", async () => {
+  renderLogin();
+  await submitCredentials();
+  expect(equation.login).toHaveBeenCalledWith("test@example.com", "secret");
+  expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument();
 });
 
 test("login error is caught and logged", async () => {
   const error = new Error("auth failed");
-  vi.mocked(login).mockRejectedValue(error);
+  equation.login.mockRejectedValue(error);
   const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-  renderWithProviders(<Login />);
-
-  await userEvent.type(screen.getByLabelText(/email/i), "a@b.com");
-  await userEvent.type(screen.getByLabelText(/password/i), "wrong");
-  await userEvent.click(screen.getByText(/login/i));
-
-  await waitFor(() => {
-    expect(consoleSpy).toHaveBeenCalledWith(error);
-  });
-  consoleSpy.mockRestore();
+  try {
+    renderLogin();
+    await submitCredentials();
+    await waitFor(() => expect(consoleSpy).toHaveBeenCalledWith(error));
+    expect(screen.getByRole("button", { name: "Login" })).toBeEnabled();
+  } finally {
+    consoleSpy.mockRestore();
+  }
 });
 
-test("config switch calls init and re-registers auth listener", async () => {
-  const newAuth = { currentUser: null };
-  vi.mocked(init).mockReturnValue({ auth: newAuth } as any);
-  renderWithProviders(<Login />);
+test("switching to Rointe waits for the Equation client to close", async () => {
+  const teardown = Promise.withResolvers<void>();
+  const unsubscribe = vi.fn();
+  equation.logout.mockReturnValueOnce(teardown.promise);
+  vi.mocked(onAuthStateChanged).mockReturnValueOnce(unsubscribe);
+  renderLogin();
 
-  // Click the dropdown toggle button (the chevron)
-  const toggleButton = screen.getByLabelText("Login options");
-  await userEvent.click(toggleButton);
-  await userEvent.click(screen.getByText(/equation login/i));
+  await userEvent.click(screen.getByRole("button", { name: "Login options" }));
+  await userEvent.click(screen.getByRole("button", { name: "Rointe Login" }));
+  expect(equation.logout).toHaveBeenCalledOnce();
+  expect(unsubscribe).toHaveBeenCalledOnce();
+  expect(createClient).not.toHaveBeenCalledWith(FirebaseConfig.RointeConnect);
+  expect(screen.getByRole("button", { name: "Login" })).toBeDisabled();
 
-  expect(init).toHaveBeenCalledWith(FirebaseConfig.EquationConnect);
-  expect(onAuthStateChanged).toHaveBeenCalledWith(
-    newAuth,
+  await act(async () => teardown.resolve());
+  expect(createClient).toHaveBeenLastCalledWith(FirebaseConfig.RointeConnect);
+  expect(onAuthStateChanged).toHaveBeenLastCalledWith(
+    rointe.auth,
     expect.any(Function),
   );
+  await submitCredentials();
+  expect(rointe.login).toHaveBeenCalledWith("test@example.com", "secret");
+  expect(equation.login).not.toHaveBeenCalled();
+});
+
+test("signing back in creates a client after logout completes", async () => {
+  const teardown = Promise.withResolvers<void>();
+  equation.logout.mockReturnValueOnce(teardown.promise);
+  renderLogin();
+  await submitCredentials();
+
+  await userEvent.click(screen.getByRole("button", { name: "Logout" }));
+  expect(equation.logout).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Login" })).toBeDisabled();
+  expect(createClient).toHaveBeenCalledOnce();
+
+  await act(async () => teardown.resolve());
+  await submitCredentials();
+  expect(createClient).toHaveBeenCalledTimes(2);
+  expect(createClient).toHaveBeenLastCalledWith(FirebaseConfig.EquationConnect);
+  expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument();
 });

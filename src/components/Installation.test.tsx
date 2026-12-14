@@ -3,12 +3,6 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import Installation from "./Installation";
 
-vi.mock("equation-connect", () => ({
-  DeviceStatus: { Ice: "ice", Eco: "eco", Comfort: "comfort" },
-  setZonePreset: vi.fn(),
-  setZonePowerOff: vi.fn(),
-}));
-
 vi.mock("react-open-weather", () => ({
   __esModule: true,
   default: ({ locationLabel }: { locationLabel: string }) => (

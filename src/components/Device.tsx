@@ -1,22 +1,16 @@
 import {
-  database,
+  Client,
   deviceDataByIdPath,
   DeviceDataType,
   DeviceStatus,
   DeviceType,
-  getDevice,
-  setDeviceBacklight,
-  setDeviceBacklightOn,
-  setDeviceNominalPower,
-  setDevicePowerOff,
-  setDevicePreset,
-  updateDeviceTemperature,
 } from "equation-connect";
 import { onValue, ref } from "firebase/database";
 import { ArrowLeft, Lightbulb, LightbulbOff, Minus, Plus } from "lucide-react";
-import { FC, useCallback, useEffect, useState } from "react";
+import { FC, useCallback, useContext, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
+import { UserContext } from "../context/provider";
 import Preset from "./Preset";
 
 interface NumberInputProps {
@@ -98,9 +92,13 @@ const SimplifiedBacklight: FC<SimplifiedBacklightProps> = ({
   </div>
 );
 
-const Device = () => {
-  const { id } = useParams<"id">();
-  const [device, setDevice] = useState<DeviceType | null>(null);
+interface DeviceDetailsProps {
+  id: string;
+  client: Client;
+}
+
+const DeviceDetails = ({ id, client }: DeviceDetailsProps) => {
+  const [device, setDevice] = useState<DeviceType | null>();
   const [temp, setTemp] = useState(0);
   const [backlight, setBacklight] = useState(0);
   const [backlightOn, setBacklightOn] = useState(0);
@@ -112,36 +110,36 @@ const Device = () => {
     (newTemperature: number) => {
       if (newTemperature === temp) return;
       setTemp(newTemperature);
-      updateDeviceTemperature(id!, newTemperature);
+      client.updateDeviceTemperature(id, newTemperature).catch(console.error);
     },
-    [id, temp],
+    [client, id, temp],
   );
 
   const onBacklight = useCallback(
     (newBacklight: number) => {
       if (newBacklight === backlight) return;
       setBacklight(newBacklight);
-      setDeviceBacklight(id!, newBacklight);
+      client.setDeviceBacklight(id, newBacklight).catch(console.error);
     },
-    [id, backlight],
+    [client, id, backlight],
   );
 
   const onBacklightOn = useCallback(
     (newBacklight: number) => {
       if (newBacklight === backlightOn) return;
       setBacklightOn(newBacklight);
-      setDeviceBacklightOn(id!, newBacklight);
+      client.setDeviceBacklightOn(id, newBacklight).catch(console.error);
     },
-    [id, backlightOn],
+    [client, id, backlightOn],
   );
 
   const onNominalPower = useCallback(
     (newNominalPower: number) => {
       if (newNominalPower === nominalPower) return;
       setNominalPower(newNominalPower);
-      setDeviceNominalPower(id!, newNominalPower);
+      client.setDeviceNominalPower(id, newNominalPower).catch(console.error);
     },
-    [id, nominalPower],
+    [client, id, nominalPower],
   );
 
   const onDeviceData = useCallback((deviceData: DeviceDataType) => {
@@ -155,46 +153,61 @@ const Device = () => {
     setPower(power);
   }, []);
 
-  const onDevice = useCallback(
-    (device: DeviceType) => {
-      setDevice(device);
-      onDeviceData(device.data);
-    },
-    [onDeviceData],
-  );
-
   const onPreset = (newStatus: DeviceStatus) => {
-    setDevicePreset(id!, newStatus);
+    client.setDevicePreset(id, newStatus).catch(console.error);
     setStatus(newStatus);
     setPower(true);
   };
 
   const onPowerOff = () => {
-    setDevicePowerOff(id!);
+    client.setDevicePowerOff(id).catch(console.error);
     setPower(false);
   };
 
-  const subscribeOnDeviceData = useCallback(() => {
-    if (!database) throw new Error("database is not initialized");
-    const path = deviceDataByIdPath(id!);
-    const deviceDataRef = ref(database, path);
-    onValue(deviceDataRef, (snapshot) => {
-      const deviceData = snapshot.val();
-      onDeviceData(deviceData);
-    });
-  }, [id, onDeviceData]);
-
   useEffect(() => {
-    const fetch = async () => {
-      onDevice(await getDevice(id!));
-    };
-    fetch();
-    subscribeOnDeviceData();
-  }, [onDevice, subscribeOnDeviceData, id]);
+    let active = true;
+    let receivedRealtimeData = false;
+    client.getDevice(id).then(
+      (record) => {
+        if (!active) return;
+        if (!record?.data) {
+          setDevice(null);
+          return;
+        }
+        setDevice(record);
+        if (!receivedRealtimeData) onDeviceData(record.data);
+      },
+      () => {
+        if (active) setDevice(null);
+      },
+    );
 
-  if (device === null) {
+    const unsubscribe = onValue(
+      ref(client.database, deviceDataByIdPath(id)),
+      (snapshot) => {
+        const data = snapshot.val();
+        if (!active || !data) return;
+        receivedRealtimeData = true;
+        onDeviceData(data);
+      },
+      console.error,
+    );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [client, id, onDeviceData]);
+
+  if (device === undefined) {
     return (
       <div className="py-12 text-center text-fg-subtle">Loading device...</div>
+    );
+  }
+  if (device === null) {
+    return (
+      <p className="py-12 text-center text-fg-muted" role="alert">
+        Could not load this device.
+      </p>
     );
   }
 
@@ -316,6 +329,21 @@ const Device = () => {
       </details>
     </div>
   );
+};
+
+const Device = () => {
+  const { id } = useParams<"id">();
+  const { client, user } = useContext(UserContext);
+  if (!id) return null;
+  if (!client || user.isAnonymous) {
+    return (
+      <p className="py-12 text-center text-fg-muted">
+        Sign in to view this device.
+      </p>
+    );
+  }
+
+  return <DeviceDetails key={`${user.uid}/${id}`} id={id} client={client} />;
 };
 
 export { NumberInput, SimplifiedBacklight };

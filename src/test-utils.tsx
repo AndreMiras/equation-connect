@@ -1,29 +1,29 @@
 import { render, RenderOptions } from "@testing-library/react";
-import React, { FC, PropsWithChildren } from "react";
+import type { Client } from "equation-connect";
+import React, { FC, PropsWithChildren, useContext } from "react";
 import { HashRouter as Router } from "react-router";
 
-import { User, UserContext } from "./context/provider";
-
-const anonymousUser: User = {
-  uid: "",
-  email: null,
-  isAnonymous: true,
-};
+import { anonymousUser, User, UserContext } from "./context/provider";
 
 interface WrapperOptions {
   user?: User;
-  setUser?: ReturnType<typeof vi.fn>;
+  client?: Partial<Client>;
 }
 
 const createWrapper = ({
   user = anonymousUser,
-  setUser = vi.fn(),
+  client,
 }: WrapperOptions = {}): FC => {
-  const Wrapper: FC<PropsWithChildren> = ({ children }) => (
-    <UserContext.Provider value={{ user, setUser }}>
-      <Router>{children}</Router>
-    </UserContext.Provider>
-  );
+  const Wrapper: FC<PropsWithChildren> = ({ children }) => {
+    const defaults = useContext(UserContext);
+    return (
+      <UserContext.Provider
+        value={{ ...defaults, user, client: (client as Client) ?? null }}
+      >
+        <Router>{children}</Router>
+      </UserContext.Provider>
+    );
+  };
   return Wrapper;
 };
 
@@ -31,9 +31,9 @@ const renderWithProviders = (
   ui: React.ReactElement,
   options: WrapperOptions & Omit<RenderOptions, "wrapper"> = {},
 ) => {
-  const { user, setUser, ...renderOptions } = options;
+  const { user, client, ...renderOptions } = options;
   return render(ui, {
-    wrapper: createWrapper({ user, setUser }),
+    wrapper: createWrapper({ user, client }),
     ...renderOptions,
   });
 };

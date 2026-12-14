@@ -1,12 +1,8 @@
-import {
-  DeviceStatus,
-  setZonePowerOff,
-  setZonePreset,
-  ZoneOverviewType,
-} from "equation-connect";
-import { FC, useEffect, useState } from "react";
+import { DeviceStatus, ZoneOverviewType } from "equation-connect";
+import { FC, useContext, useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { UserContext } from "../context/provider";
 import Preset from "./Preset";
 
 interface ZoneOverviewProps {
@@ -15,19 +11,22 @@ interface ZoneOverviewProps {
 }
 
 const ZoneOverview: FC<ZoneOverviewProps> = ({ installationId, zone }) => {
+  const { client } = useContext(UserContext);
   const [statusState, setStatusState] = useState(DeviceStatus.Comfort);
   const [powerState, setPowerState] = useState(false);
   const { id, name, temp, power, status } = zone;
   const devices = Object.keys(zone.devices || {});
 
   const onPreset = (newStatus: DeviceStatus) => {
-    setZonePreset(installationId, id!, newStatus);
+    if (!client) return;
+    client.setZonePreset(installationId, id, newStatus).catch(console.error);
     setStatusState(newStatus);
     setPowerState(true);
   };
 
   const onPowerOff = () => {
-    setZonePowerOff(installationId, id!);
+    if (!client) return;
+    client.setZonePowerOff(installationId, id).catch(console.error);
     setPowerState(false);
   };
 

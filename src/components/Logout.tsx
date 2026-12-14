@@ -1,22 +1,15 @@
-import { logout } from "equation-connect";
 import { useContext } from "react";
 
-import { anonymousUser, UserContext } from "../context/provider";
+import { UserContext } from "../context/provider";
 
 const Logout = () => {
-  const { setUser } = useContext(UserContext);
-
-  const onLogout = async () => {
-    logout();
-    setUser(anonymousUser);
-  };
-
-  const onLogoutClick = () => onLogout();
+  const { authBusy, signOut } = useContext(UserContext);
 
   return (
     <button
-      type="submit"
-      onClick={onLogoutClick}
+      type="button"
+      disabled={authBusy}
+      onClick={() => signOut().catch(console.error)}
       className="text-sm text-fg-muted hover:text-fg"
     >
       Logout

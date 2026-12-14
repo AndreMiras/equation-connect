@@ -2099,6 +2099,11 @@ commander@^13.0.0:
   resolved "https://registry.yarnpkg.com/commander/-/commander-13.1.0.tgz#776167db68c78f38dcce1f9b8d7b8b9a488abf46"
   integrity sha512-/rFeCpNJQbhSZjGVwO9RFV3xPqbnERS8MmIQzCtD/zl6gpJuV/bMLuN92oG3F7d8oDEHHRrujSXNUr8fpjntKw==
 
+commander@^15.0.0:
+  version "15.1.0"
+  resolved "https://registry.yarnpkg.com/commander/-/commander-15.1.0.tgz#397e6a353fda8e9d4e1eb9e3c0c28644cfd69406"
+  integrity sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==
+
 commondir@^1.0.1:
   version "1.0.1"
   resolved "https://registry.yarnpkg.com/commondir/-/commondir-1.0.1.tgz#ddd800da0c66127393cca5950ea968a3aaf1253b"
@@ -2328,12 +2333,14 @@ entities@^6.0.0:
   resolved "https://registry.yarnpkg.com/entities/-/entities-6.0.1.tgz#c28c34a43379ca7f61d074130b2f5f7020a30694"
   integrity sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==
 
-equation-connect@^1.7.0:
-  version "1.7.0"
-  resolved "https://registry.yarnpkg.com/equation-connect/-/equation-connect-1.7.0.tgz#fe542aebbd5c561562311f23ed6903b1f3e84be0"
-  integrity sha512-Kes3MdqQwOTiSyanHtUTfPMlHhB6NqW+NVHNhQKLXsu06ONZIimzETdvj8QKPYJPj8Bq0/szVV5E6QZfUtah7Q==
+equation-connect@^2.3.0:
+  version "2.3.0"
+  resolved "https://registry.yarnpkg.com/equation-connect/-/equation-connect-2.3.0.tgz#ad243f2751f8c1779608ee73b2b1afc9994e238e"
+  integrity sha512-LAmpvtQoCxDtkN5NZe+uxiKE7RIiT5pIWEukgxpClPhKnkoC+voKdw2n1n6i5WWodD0J1faoI1d2DLXoPg7pHA==
   dependencies:
-    firebase "^9.5.0"
+    firebase "^12.18.0"
+  optionalDependencies:
+    commander "^15.0.0"
 
 error-ex@^1.3.1:
   version "1.3.2"
@@ -2774,7 +2781,7 @@ find-up@^5.0.0:
     locate-path "^6.0.0"
     path-exists "^4.0.0"
 
-firebase@^12.18.0, firebase@^9.5.0:
+firebase@^12.18.0:
   version "12.19.0"
   resolved "https://registry.yarnpkg.com/firebase/-/firebase-12.19.0.tgz#08cefc7c12cdc0dad129e68a6d938be3bccf036f"
   integrity sha512-kwXCLcI0ly2lkwygkbuRx6SsX3DSO96355YrWh9SWZ5ncsxK/y5cirn3sY6nZVSiBVE++2nL6Hchzu1EB8uohQ==

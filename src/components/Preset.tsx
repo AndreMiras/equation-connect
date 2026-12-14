@@ -15,6 +15,7 @@ const iconsMap = {
   Eco: Leaf,
   Comfort: Sun,
 };
+const presets = Object.keys(iconsMap) as (keyof typeof iconsMap)[];
 
 const colorsMap = {
   Ice: {
@@ -35,7 +36,6 @@ const colorsMap = {
 };
 
 const Preset: FC<PresetProps> = ({ status, onPreset, power, onPowerOff }) => {
-  const statusList = Object.keys(DeviceStatus);
   const currentValue = !power ? "off" : status;
 
   return (
@@ -51,20 +51,19 @@ const Preset: FC<PresetProps> = ({ status, onPreset, power, onPowerOff }) => {
       >
         <Power className="h-4 w-4" />
       </button>
-      {statusList.map((s) => {
-        const key = s as keyof typeof iconsMap;
+      {presets.map((key) => {
         const Icon = iconsMap[key];
         const colors = colorsMap[key];
         const value = DeviceStatus[key];
         const isActive = power && status === value;
         return (
           <button
-            key={s}
+            key={key}
             onClick={() => onPreset(value)}
             className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${
               isActive ? colors.active : `border-transparent ${colors.idle}`
             }`}
-            aria-label={s}
+            aria-label={key}
           >
             <Icon className="h-4 w-4" />
           </button>

@@ -3,12 +3,6 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import ZonesOverview from "./ZonesOverview";
 
-vi.mock("equation-connect", () => ({
-  DeviceStatus: { Ice: "ice", Eco: "eco", Comfort: "comfort" },
-  setZonePreset: vi.fn(),
-  setZonePowerOff: vi.fn(),
-}));
-
 vi.mock("./ZoneOverview", () => ({
   default: ({ zone }: { zone: { id: string } }) => (
     <div data-testid={`zone-${zone.id}`} />

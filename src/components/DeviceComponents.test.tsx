@@ -4,36 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test-utils";
 import { NumberInput, SimplifiedBacklight } from "./Device";
 
-vi.mock("equation-connect", () => ({
-  DeviceStatus: { Ice: "ice", Eco: "eco", Comfort: "comfort" },
-  auth: { currentUser: null },
-  database: {},
-  login: vi.fn(),
-  logout: vi.fn(),
-  init: vi.fn(() => ({ auth: { currentUser: null } })),
-  getInstallations: vi.fn(),
-  getDevice: vi.fn(),
-  deviceDataByIdPath: vi.fn(),
-  setDevicePowerOff: vi.fn(),
-  setDevicePreset: vi.fn(),
-  setDeviceBacklight: vi.fn(),
-  setDeviceBacklightOn: vi.fn(),
-  setDeviceNominalPower: vi.fn(),
-  updateDeviceTemperature: vi.fn(),
-  setZonePreset: vi.fn(),
-  setZonePowerOff: vi.fn(),
-  FirebaseConfig: {
-    0: "EquationConnect",
-    1: "RointeConnect",
-    EquationConnect: 0,
-    RointeConnect: 1,
-  },
-}));
-vi.mock("firebase/database", () => ({
-  ref: vi.fn(),
-  onValue: vi.fn(),
-}));
-
 describe("NumberInput", () => {
   test("displays the current value", () => {
     const onChange = vi.fn();

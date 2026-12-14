@@ -1,12 +1,9 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { getInstallations } from "equation-connect";
+import type { Client } from "equation-connect";
 
 import { renderWithProviders } from "../test-utils";
 import Installations from "./Installations";
 
-vi.mock("equation-connect", () => ({
-  getInstallations: vi.fn(),
-}));
 vi.mock("./Installation", () => ({
   default: ({ id }: { id: string }) => (
     <div data-testid={`installation-${id}`}>{id}</div>
@@ -18,34 +15,40 @@ const authenticatedUser = {
   email: "test@example.com",
   isAnonymous: false,
 };
+const getInstallations = vi.fn<Client["getInstallations"]>();
+const options = { user: authenticatedUser, client: { getInstallations } };
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 test("renders nothing before data loads", () => {
-  vi.mocked(getInstallations).mockReturnValue(new Promise(() => {}) as any);
-  const { container } = renderWithProviders(<Installations />, {
-    user: authenticatedUser,
-  });
+  getInstallations.mockReturnValue(new Promise(() => {}));
+  const { container } = renderWithProviders(<Installations />, options);
   expect(container.querySelector("[data-testid]")).toBeNull();
 });
 
 test("fetches installations with user uid", async () => {
-  vi.mocked(getInstallations).mockResolvedValue({} as any);
-  renderWithProviders(<Installations />, { user: authenticatedUser });
+  getInstallations.mockResolvedValue({});
+  renderWithProviders(<Installations />, options);
   expect(getInstallations).toHaveBeenCalledWith("user-123");
   // Flush the async getInstallations resolution to avoid act() warning
   await act(async () => {});
 });
 
 test("renders installations after fetch", async () => {
-  const mockData = {
-    "install-1": { name: "Home", zones: {} },
-    "install-2": { name: "Office", zones: {} },
+  const installation = {
+    power: true,
+    location: "Paris",
+    latitude: 48.8566,
+    longitude: 2.3522,
+    zones: {},
   };
-  vi.mocked(getInstallations).mockResolvedValue(mockData as any);
-  renderWithProviders(<Installations />, { user: authenticatedUser });
+  getInstallations.mockResolvedValue({
+    "install-1": { ...installation, name: "Home" },
+    "install-2": { ...installation, name: "Office" },
+  });
+  renderWithProviders(<Installations />, options);
   await waitFor(() => {
     expect(screen.getByTestId("installation-install-1")).toBeInTheDocument();
     expect(screen.getByTestId("installation-install-2")).toBeInTheDocument();
