@@ -11,11 +11,12 @@ interface ZonesOverviewProps {
 const ZonesOverview: FC<ZonesOverviewProps> = ({ installationId, zones }) => (
   <>
     {zones &&
-      Object.keys(zones).map((key) => (
+      Object.entries(zones).map(([zoneId, zone]) => (
         <ZoneOverview
-          key={key}
+          key={zoneId}
           installationId={installationId}
-          zone={zones[key]}
+          zoneId={zoneId}
+          zone={zone}
         />
       ))}
   </>

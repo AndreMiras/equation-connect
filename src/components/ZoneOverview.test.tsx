@@ -1,17 +1,20 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DeviceStatus, ZoneOverviewType } from "equation-connect";
 
 import { renderWithProviders } from "../test-utils";
 import ZoneOverview from "./ZoneOverview";
+import ZonesOverview from "./ZonesOverview";
 
 const client = {
   setZonePreset: vi.fn().mockResolvedValue(undefined),
   setZonePowerOff: vi.fn().mockResolvedValue(undefined),
+  updateZone: vi.fn(),
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  client.updateZone.mockReset().mockResolvedValue(undefined);
 });
 
 const installationId = "-OqGNxWzMGLOcFc5Vcsr";
@@ -47,6 +50,106 @@ test("ZoneOverview devices is optional", () => {
     <ZoneOverview installationId={installationId} zone={zoneProps2} />,
   );
   expect(screen.getByText("Living room")).toBeInTheDocument();
+});
+
+test("renaming patches the zone by its record key and shows the name after confirmation", async () => {
+  const pending = Promise.withResolvers<void>();
+  client.updateZone.mockReturnValueOnce(pending.promise);
+  const zoneId = "zone-record-key";
+  renderWithProviders(
+    <ZonesOverview
+      installationId={installationId}
+      zones={{ [zoneId]: zoneProps }}
+    />,
+    { client },
+  );
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole("button", { name: "Rename zone Living room" }),
+  );
+  const input = screen.getByRole("textbox", { name: "Zone name" });
+  expect(input).toHaveValue("Living room");
+  await user.clear(input);
+  await user.type(input, "  Sitting room  {Enter}");
+
+  expect(client.updateZone).toHaveBeenCalledOnce();
+  expect(client.updateZone).toHaveBeenCalledWith(installationId, zoneId, {
+    name: "Sitting room",
+  });
+  expect(
+    screen.getByRole("heading", { name: "Living room" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+  expect(input).toBeDisabled();
+
+  await act(async () => pending.resolve());
+  expect(
+    screen.getByRole("heading", { name: "Sitting room" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("textbox", { name: "Zone name" }),
+  ).not.toBeInTheDocument();
+});
+
+test("blank and unchanged names cannot be saved, and cancel discards the draft", async () => {
+  renderWithProviders(
+    <ZoneOverview installationId={installationId} zone={zoneProps} />,
+    { client },
+  );
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole("button", { name: "Rename zone Living room" }),
+  );
+  const input = screen.getByRole("textbox", { name: "Zone name" });
+  const save = screen.getByRole("button", { name: "Save" });
+  expect(save).toBeDisabled();
+  await user.clear(input);
+  await user.type(input, "   ");
+  expect(save).toBeDisabled();
+  await user.keyboard("{Enter}");
+  await user.type(input, "Dining room");
+  expect(save).toBeEnabled();
+
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(
+    screen.getByRole("heading", { name: "Living room" }),
+  ).toBeInTheDocument();
+  expect(client.updateZone).not.toHaveBeenCalled();
+});
+
+test("a rejected rename keeps the saved name and allows the draft to be retried", async () => {
+  client.updateZone.mockRejectedValueOnce(
+    Object.assign(new Error("Permission denied"), {
+      code: "PERMISSION_DENIED",
+    }),
+  );
+  renderWithProviders(
+    <ZoneOverview installationId={installationId} zone={zoneProps} />,
+    { client },
+  );
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole("button", { name: "Rename zone Living room" }),
+  );
+  const input = screen.getByRole("textbox", { name: "Zone name" });
+  await user.clear(input);
+  await user.type(input, "Office");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You don’t have permission to rename this zone.",
+  );
+  expect(
+    screen.getByRole("heading", { name: "Living room" }),
+  ).toBeInTheDocument();
+  expect(input).toHaveValue("Office");
+
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(
+    await screen.findByRole("heading", { name: "Office" }),
+  ).toBeInTheDocument();
+  expect(client.updateZone).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 test("clicking preset calls setZonePreset and updates state", async () => {
