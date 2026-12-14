@@ -3,18 +3,6 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import Installation from "./Installation";
 
-vi.mock("react-open-weather", () => ({
-  __esModule: true,
-  default: ({ locationLabel }: { locationLabel: string }) => (
-    <div data-testid="react-weather">{locationLabel}</div>
-  ),
-  useOpenWeather: () => ({
-    data: { current: { temperature: { current: 18 } } },
-    isLoading: false,
-    errorMessage: "",
-  }),
-}));
-
 vi.mock("./ZonesOverview", () => ({
   default: ({ installationId }: { installationId: string }) => (
     <div data-testid="zones-overview">{installationId}</div>
@@ -29,11 +17,12 @@ const installation = {
   zones: {},
 };
 
-test("renders installation name", () => {
+test("renders installation name and location", () => {
   renderWithProviders(
     <Installation id="inst-1" installation={installation as any} />,
   );
   expect(screen.getByText("My Home")).toBeInTheDocument();
+  expect(screen.getByText("Paris")).toBeInTheDocument();
 });
 
 test("renders ZonesOverview with installation id", () => {
@@ -41,23 +30,4 @@ test("renders ZonesOverview with installation id", () => {
     <Installation id="inst-1" installation={installation as any} />,
   );
   expect(screen.getByTestId("zones-overview")).toHaveTextContent("inst-1");
-});
-
-test("shows missing API key warning when env var is absent", () => {
-  const original = import.meta.env.VITE_OPEN_WEATHER_API_KEY;
-  import.meta.env.VITE_OPEN_WEATHER_API_KEY = "";
-  renderWithProviders(
-    <Installation id="inst-1" installation={installation as any} />,
-  );
-  expect(screen.getByText(/Weather API key missing/i)).toBeInTheDocument();
-  import.meta.env.VITE_OPEN_WEATHER_API_KEY = original;
-});
-
-test("renders weather data when API key is set", () => {
-  import.meta.env.VITE_OPEN_WEATHER_API_KEY = "test-key";
-  renderWithProviders(
-    <Installation id="inst-1" installation={installation as any} />,
-  );
-  expect(screen.getByText(/18°C/)).toBeInTheDocument();
-  import.meta.env.VITE_OPEN_WEATHER_API_KEY = "";
 });

@@ -19,7 +19,6 @@ This is built on top of the [equation-connect.js](https://github.com/AndreMiras/
 - [x] Firebase login
 - [ ] Firebase register
 - [ ] Demo account
-- [x] Weather widget
 - [x] Zones overview / listing
 - [ ] Zones update
 - [ ] Devices pairing
@@ -36,8 +35,6 @@ This is built on top of the [equation-connect.js](https://github.com/AndreMiras/
 ```sh
 yarn start
 ```
-
-Note you need a valid Open Weather API key, see `.env.example` file for details.
 
 ## Test
 
